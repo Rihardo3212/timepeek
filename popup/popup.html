@@ -3,7 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
   <title>TimePeek</title>
+  <style>
+    :root { color-scheme: dark light; }
+    html, body {
+      width: 316px;
+      margin: 0;
+      padding: 0;
+      background: #0f1117;
+      overflow-x: hidden;
+    }
+    @media (prefers-color-scheme: light) {
+      html, body { background: #f6f7fb; }
+    }
+  </style>
   <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
@@ -94,7 +108,7 @@
     </main>
   </div>
 
-  <script src="../src/timeParser.js"></script>
-  <script src="popup.js"></script>
+  <script src="../src/timeParser.js" defer></script>
+  <script src="popup.js" defer></script>
 </body>
 </html>

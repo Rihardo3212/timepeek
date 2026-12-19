@@ -43,6 +43,7 @@
   ];
 
   let currentSettings = { ...DEFAULT_SETTINGS };
+  let allTimezonesPopulated = false;
 
   const tzInfoEl = document.getElementById('tzInfo');
   const settingsPanel = document.getElementById('settingsPanel');
@@ -71,18 +72,35 @@
     return `${city} (${sub})`;
   }
 
-  function populateTimezoneSelect() {
+  function initAutoOption() {
     if (!Parser || !selectTimezone) return;
+    const detected = Parser.getLocalTimezoneInfo(new Date());
+    const autoOpt = selectTimezone.querySelector('option[value="auto"]');
+    const label = `Auto-detect (${detected.iana} · ${detected.utcOffset})`;
+    if (autoOpt) {
+      autoOpt.textContent = label;
+    } else {
+      const opt = document.createElement('option');
+      opt.value = 'auto';
+      opt.textContent = label;
+      selectTimezone.appendChild(opt);
+    }
+  }
+
+  function populateAllTimezones() {
+    if (allTimezonesPopulated || !Parser || !selectTimezone) return;
+    allTimezonesPopulated = true;
 
     const now = new Date();
     const detected = Parser.getLocalTimezoneInfo(now);
-    selectTimezone.textContent = '';
+    const prevValue = selectTimezone.value || 'auto';
+    const frag = document.createDocumentFragment();
 
     // 1. Auto-detect option
     const autoOpt = document.createElement('option');
     autoOpt.value = 'auto';
     autoOpt.textContent = `Auto-detect (${detected.iana} · ${detected.utcOffset})`;
-    selectTimezone.appendChild(autoOpt);
+    frag.appendChild(autoOpt);
 
     // 2. UTC option
     const utcGroup = document.createElement('optgroup');
@@ -91,7 +109,7 @@
     utcOpt.value = 'UTC';
     utcOpt.textContent = 'UTC (UTC+0)';
     utcGroup.appendChild(utcOpt);
-    selectTimezone.appendChild(utcGroup);
+    frag.appendChild(utcGroup);
 
     // 3. All supported IANA zones grouped by region
     let allZones;
@@ -143,8 +161,21 @@
         opt.textContent = item.label;
         group.appendChild(opt);
       }
-      selectTimezone.appendChild(group);
+      frag.appendChild(group);
     }
+
+    selectTimezone.textContent = '';
+    selectTimezone.appendChild(frag);
+
+    // Preserve active selection (adding fallback option if legacy/alias zone)
+    if (prevValue !== 'auto' && !Array.from(selectTimezone.options).some((o) => o.value === prevValue)) {
+      const info = Parser.getTimezoneInfo(prevValue, now);
+      const opt = document.createElement('option');
+      opt.value = prevValue;
+      opt.textContent = `${formatCityLabel(prevValue)} (${info.utcOffset})`;
+      selectTimezone.appendChild(opt);
+    }
+    selectTimezone.value = prevValue;
   }
 
   function updateHeaderTimezone() {
@@ -180,12 +211,12 @@
       ? currentSettings.targetTimezone
       : 'auto';
 
-    // If a valid stored zone wasn't in the list (e.g. legacy alias), add it cleanly
+    // If a valid stored zone isn't in the dropdown yet (e.g. before deferred load or legacy alias), add it cleanly
     if (tzVal !== 'auto' && !Array.from(selectTimezone.options).some((o) => o.value === tzVal)) {
       const info = Parser.getTimezoneInfo(tzVal, new Date());
       const opt = document.createElement('option');
       opt.value = tzVal;
-      opt.textContent = `${tzVal} (${info.utcOffset})`;
+      opt.textContent = `${formatCityLabel(tzVal)} (${info.utcOffset})`;
       selectTimezone.appendChild(opt);
     }
 
@@ -253,8 +284,9 @@
     }
   }
 
-  // Initialize timezone list before loading stored settings
-  populateTimezoneSelect();
+  // Fast initial paint: only populate the single Auto option synchronously,
+  // then populate the full 400+ timezone list after the first frame paints.
+  initAutoOption();
 
   // Load saved settings
   const area = getStorageArea();
@@ -268,6 +300,14 @@
   } else {
     syncUi();
   }
+
+  requestAnimationFrame(() => {
+    setTimeout(populateAllTimezones, 0);
+  });
+
+  // Also ensure full list is ready immediately if user interacts before idle callback
+  selectTimezone.addEventListener('pointerdown', populateAllTimezones, { once: true });
+  selectTimezone.addEventListener('focus', populateAllTimezones, { once: true });
 
   // Event listeners
   toggleEnabled.addEventListener('change', () => {
