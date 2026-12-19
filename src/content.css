@@ -1,0 +1,16 @@
+/* Subtle underline for auto-detected time expressions (only active when Auto-Detect is enabled) */
+.timepeek-detected {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(99, 102, 241, 0.7);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 3px;
+  cursor: help;
+  transition: background-color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.timepeek-detected:hover {
+  background-color: rgba(99, 102, 241, 0.14);
+  text-decoration-color: rgba(99, 102, 241, 1);
+}

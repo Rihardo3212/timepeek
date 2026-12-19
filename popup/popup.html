@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimePeek</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3.2 2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="title">TimePeek</h1>
+          <p class="subtitle" id="tzInfo">Detecting timezone…</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable or disable TimePeek">
+        <input type="checkbox" id="toggleEnabled" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <main class="content" id="settingsPanel">
+      <section class="card">
+        <div class="row">
+          <div class="row-text">
+            <span class="row-title">Auto-detect on pages</span>
+            <span class="row-desc">Underline times &amp; show on hover</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleAutoDetect" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row">
+          <div class="row-text">
+            <span class="row-title">Show countdown</span>
+            <span class="row-desc">Relative time (e.g. in 3h 25m)</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggleCountdown" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="row row-col">
+          <span class="row-title">Time format</span>
+          <div class="segmented" role="radiogroup" aria-label="Time format">
+            <button type="button" class="seg-btn active" data-format="auto">Auto</button>
+            <button type="button" class="seg-btn" data-format="12h">12h</button>
+            <button type="button" class="seg-btn" data-format="24h">24h</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card converter-card">
+        <label class="converter-label" for="quickInput">Quick convert</label>
+        <input
+          type="text"
+          id="quickInput"
+          class="converter-input"
+          placeholder="e.g. 2pm EST / 7pm GMT"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div id="quickResult" class="converter-result is-empty">
+          Highlight any time on a webpage or type one above.
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="../src/timeParser.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
