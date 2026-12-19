@@ -10,7 +10,37 @@
     autoDetect: false,
     timeFormat: 'auto',
     showCountdown: true,
+    targetTimezone: 'auto',
   };
+
+  // Fallback list if Intl.supportedValuesOf is unavailable
+  const FALLBACK_TIMEZONES = [
+    'UTC',
+    'Europe/London', 'Europe/Dublin', 'Europe/Lisbon', 'Europe/Paris', 'Europe/Berlin',
+    'Europe/Amsterdam', 'Europe/Madrid', 'Europe/Rome', 'Europe/Warsaw', 'Europe/Stockholm',
+    'Europe/Riga', 'Europe/Tallinn', 'Europe/Vilnius', 'Europe/Helsinki', 'Europe/Athens',
+    'Europe/Bucharest', 'Europe/Kyiv', 'Europe/Istanbul', 'Europe/Moscow',
+    'America/New_York', 'America/Toronto', 'America/Chicago', 'America/Denver',
+    'America/Los_Angeles', 'America/Vancouver', 'America/Anchorage', 'Pacific/Honolulu',
+    'America/Mexico_City', 'America/Sao_Paulo', 'America/Argentina/Buenos_Aires',
+    'Asia/Dubai', 'Asia/Kolkata', 'Asia/Bangkok', 'Asia/Singapore', 'Asia/Hong_Kong',
+    'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul',
+    'Australia/Perth', 'Australia/Adelaide', 'Australia/Sydney', 'Pacific/Auckland',
+    'Africa/Cairo', 'Africa/Johannesburg', 'Africa/Lagos',
+  ];
+
+  const REGION_ORDER = [
+    'Europe',
+    'America',
+    'Asia',
+    'Australia',
+    'Pacific',
+    'Africa',
+    'Atlantic',
+    'Indian',
+    'Antarctica',
+    'Arctic',
+  ];
 
   let currentSettings = { ...DEFAULT_SETTINGS };
 
@@ -20,6 +50,8 @@
   const toggleAutoDetect = document.getElementById('toggleAutoDetect');
   const toggleCountdown = document.getElementById('toggleCountdown');
   const segBtns = Array.from(document.querySelectorAll('.seg-btn'));
+  const selectTimezone = document.getElementById('selectTimezone');
+  const resetTimezoneBtn = document.getElementById('resetTimezone');
   const quickInput = document.getElementById('quickInput');
   const quickResult = document.getElementById('quickResult');
 
@@ -28,6 +60,98 @@
       return chrome.storage.sync || chrome.storage.local;
     }
     return null;
+  }
+
+  function formatCityLabel(iana) {
+    const parts = iana.split('/');
+    if (parts.length <= 1) return iana.replace(/_/g, ' ');
+    const city = parts[parts.length - 1].replace(/_/g, ' ');
+    if (parts.length === 2) return city;
+    const sub = parts.slice(1, -1).join(' / ').replace(/_/g, ' ');
+    return `${city} (${sub})`;
+  }
+
+  function populateTimezoneSelect() {
+    if (!Parser || !selectTimezone) return;
+
+    const now = new Date();
+    const detected = Parser.getLocalTimezoneInfo(now);
+    selectTimezone.textContent = '';
+
+    // 1. Auto-detect option
+    const autoOpt = document.createElement('option');
+    autoOpt.value = 'auto';
+    autoOpt.textContent = `Auto-detect (${detected.iana} · ${detected.utcOffset})`;
+    selectTimezone.appendChild(autoOpt);
+
+    // 2. UTC option
+    const utcGroup = document.createElement('optgroup');
+    utcGroup.label = 'Universal';
+    const utcOpt = document.createElement('option');
+    utcOpt.value = 'UTC';
+    utcOpt.textContent = 'UTC (UTC+0)';
+    utcGroup.appendChild(utcOpt);
+    selectTimezone.appendChild(utcGroup);
+
+    // 3. All supported IANA zones grouped by region
+    let allZones;
+    try {
+      allZones = typeof Intl.supportedValuesOf === 'function'
+        ? Intl.supportedValuesOf('timeZone')
+        : FALLBACK_TIMEZONES;
+    } catch {
+      allZones = FALLBACK_TIMEZONES;
+    }
+
+    const byRegion = new Map();
+    for (const tz of allZones) {
+      if (tz === 'UTC' || tz === 'Etc/UTC' || tz.startsWith('Etc/')) continue;
+      const slash = tz.indexOf('/');
+      if (slash === -1) continue;
+      const region = tz.slice(0, slash);
+      if (!byRegion.has(region)) byRegion.set(region, []);
+      const info = Parser.getTimezoneInfo(tz, now);
+      const cityLabel = formatCityLabel(tz);
+      byRegion.get(region).push({
+        value: tz,
+        cityLabel,
+        label: `${cityLabel} (${info.utcOffset})`,
+      });
+    }
+
+    // Put detected region first for convenience
+    const detectedRegion = detected.iana.includes('/') ? detected.iana.split('/')[0] : null;
+    const orderedRegions = Array.from(byRegion.keys()).sort((a, b) => {
+      if (a === detectedRegion) return -1;
+      if (b === detectedRegion) return 1;
+      const ia = REGION_ORDER.indexOf(a);
+      const ib = REGION_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
+    for (const region of orderedRegions) {
+      const items = byRegion.get(region);
+      items.sort((a, b) => a.cityLabel.localeCompare(b.cityLabel));
+      const group = document.createElement('optgroup');
+      group.label = region;
+      for (const item of items) {
+        const opt = document.createElement('option');
+        opt.value = item.value;
+        opt.textContent = item.label;
+        group.appendChild(opt);
+      }
+      selectTimezone.appendChild(group);
+    }
+  }
+
+  function updateHeaderTimezone() {
+    if (!Parser || !tzInfoEl) return;
+    const info = Parser.getTimezoneInfo(currentSettings.targetTimezone, new Date());
+    const prefix = info.isAuto ? 'Auto' : 'Manual';
+    tzInfoEl.textContent = `${prefix} · ${info.iana} (${info.utcOffset})`;
   }
 
   function saveSettings(partial) {
@@ -51,6 +175,23 @@
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-checked', String(isActive));
     }
+
+    const tzVal = Parser && Parser.isValidTimeZone(currentSettings.targetTimezone)
+      ? currentSettings.targetTimezone
+      : 'auto';
+
+    // If a valid stored zone wasn't in the list (e.g. legacy alias), add it cleanly
+    if (tzVal !== 'auto' && !Array.from(selectTimezone.options).some((o) => o.value === tzVal)) {
+      const info = Parser.getTimezoneInfo(tzVal, new Date());
+      const opt = document.createElement('option');
+      opt.value = tzVal;
+      opt.textContent = `${tzVal} (${info.utcOffset})`;
+      selectTimezone.appendChild(opt);
+    }
+
+    selectTimezone.value = tzVal;
+    resetTimezoneBtn.hidden = tzVal === 'auto';
+    updateHeaderTimezone();
   }
 
   function renderQuickConvert() {
@@ -78,6 +219,7 @@
       const f = Parser.formatEntry(entry, {
         now,
         timeFormat: currentSettings.timeFormat,
+        timeZone: currentSettings.targetTimezone,
       });
 
       const item = document.createElement('div');
@@ -111,11 +253,8 @@
     }
   }
 
-  // Display user's local timezone info in header
-  if (Parser) {
-    const info = Parser.getLocalTimezoneInfo(new Date());
-    tzInfoEl.textContent = `${info.iana} · ${info.utcOffset}`;
-  }
+  // Initialize timezone list before loading stored settings
+  populateTimezoneSelect();
 
   // Load saved settings
   const area = getStorageArea();
@@ -148,6 +287,14 @@
       saveSettings({ timeFormat: btn.dataset.format });
     });
   }
+
+  selectTimezone.addEventListener('change', () => {
+    saveSettings({ targetTimezone: selectTimezone.value });
+  });
+
+  resetTimezoneBtn.addEventListener('click', () => {
+    saveSettings({ targetTimezone: 'auto' });
+  });
 
   quickInput.addEventListener('input', renderQuickConvert);
 })();

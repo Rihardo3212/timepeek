@@ -63,6 +63,18 @@
             <button type="button" class="seg-btn" data-format="24h">24h</button>
           </div>
         </div>
+
+        <div class="divider"></div>
+
+        <div class="row row-col">
+          <div class="row-header">
+            <label class="row-title" for="selectTimezone">Convert to</label>
+            <button type="button" id="resetTimezone" class="reset-btn" hidden>Reset to Auto</button>
+          </div>
+          <select id="selectTimezone" class="tz-select" aria-label="Target timezone">
+            <option value="auto">Auto-detect</option>
+          </select>
+        </div>
       </section>
 
       <section class="card converter-card">

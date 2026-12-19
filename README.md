@@ -27,6 +27,7 @@ Highlight the time and TimePeek pops up a small tooltip with your local time and
 | ⏱️ | **Live countdown** | Shows relative time right under the clock (`in 3h 25m`, `live now · ends in 1h 10m`, `2h ago`) and ticks automatically while open |
 | 🔍 | **Optional auto-detect** | Toggle **Auto-detect on pages** in the popup to subtly underline times on pages (including X/Twitter, Discord and Reddit) and convert on hover |
 | 🕒 | **12h / 24h format** | Matches your browser/system clock automatically (`Auto`), with a quick `12h` / `24h` switch in the popup |
+| 🌍 | **Custom target timezone** | Auto-detects your local timezone by default, with a **Convert to** picker in the popup if your browser reports the wrong zone (or you want another one) |
 | ⌨️ | **Quick convert box** | Type or paste a time straight into the popup when you see one in an image, stream overlay or video |
 
 ## Supported formats
@@ -63,7 +64,7 @@ Works in **Helium**, **Chrome**, **Brave**, **Edge**, **Vivaldi**, and other Chr
 4. Click **Load unpacked** and select the `timepeek` folder.
 5. Refresh any open tab and highlight a time like `2pm EST / 7pm GMT` to test it.
 
-Pin the **TimePeek** icon in your toolbar to toggle **Auto-detect on pages**, switch between **Auto / 12h / 24h**, or use the **Quick convert** box.
+Pin the **TimePeek** icon in your toolbar to toggle **Auto-detect on pages**, switch between **Auto / 12h / 24h**, pick a manual **Convert to** timezone (if auto-detect is off or spoofed), or use the **Quick convert** box.
 
 ## Project layout & tests
 

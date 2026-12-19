@@ -211,3 +211,64 @@ test('False-positive resistance: rejects bare numbers, partial words, and times 
     assert.deepEqual(Parser.parseSelection(sample, WINTER_NOW), [], `Should not match: "${sample}"`);
   }
 });
+
+test('Target timezone helpers: validation, manual override, and fallback to auto', () => {
+  assert.equal(Parser.isValidTimeZone('Europe/Riga'), true);
+  assert.equal(Parser.isValidTimeZone('UTC'), true);
+  assert.equal(Parser.isValidTimeZone('Asia/Kolkata'), true);
+  assert.equal(Parser.isValidTimeZone('auto'), false);
+  assert.equal(Parser.isValidTimeZone('Mars/Olympus'), false);
+  assert.equal(Parser.isValidTimeZone(''), false);
+
+  assert.equal(Parser.resolveTargetTimeZone('auto'), undefined);
+  assert.equal(Parser.resolveTargetTimeZone('Invalid/Zone'), undefined);
+  assert.equal(Parser.resolveTargetTimeZone('Asia/Tokyo'), 'Asia/Tokyo');
+
+  const tokyoInfo = Parser.getTimezoneInfo('Asia/Tokyo', WINTER_NOW);
+  assert.equal(tokyoInfo.iana, 'Asia/Tokyo');
+  assert.equal(tokyoInfo.utcOffset, 'UTC+9');
+  assert.equal(tokyoInfo.isAuto, false);
+
+  const indiaInfo = Parser.getTimezoneInfo('Asia/Kolkata', WINTER_NOW);
+  assert.equal(indiaInfo.utcOffset, 'UTC+5:30');
+
+  const autoInfo = Parser.getTimezoneInfo('auto', WINTER_NOW);
+  assert.equal(autoInfo.isAuto, true);
+
+  // Convert "2pm EST / 7pm GMT" (19:00 UTC) into manual target timezone Asia/Tokyo (04:00 Dec 20).
+  // At WINTER_NOW (15:35 UTC = 00:35 Dec 20 in Tokyo), 04:00 is the same Tokyo day (no day badge).
+  const [entry] = Parser.parseSelection('2pm EST / 7pm GMT', WINTER_NOW);
+  const tokyoFmtSameDay = Parser.formatEntry(entry, {
+    now: WINTER_NOW,
+    timeFormat: '24h',
+    timeZone: 'Asia/Tokyo',
+    locale: 'en-US',
+  });
+  assert.equal(tokyoFmtSameDay.formattedTime, '04:00');
+  assert.equal(tokyoFmtSameDay.dayLabel, null);
+
+  // At 14:00 UTC (23:00 Dec 19 in Tokyo), 04:00 Dec 20 crosses midnight -> Tomorrow!
+  const tokyoFmtNextDay = Parser.formatEntry(entry, {
+    now: new Date('2026-12-19T14:00:00Z'),
+    timeFormat: '24h',
+    timeZone: 'Asia/Tokyo',
+    locale: 'en-US',
+  });
+  assert.equal(tokyoFmtNextDay.formattedTime, '04:00');
+  assert.equal(tokyoFmtNextDay.dayLabel, 'Tomorrow');
+
+  // Convert into America/Los_Angeles (11:00 PST)
+  const laFmt = Parser.formatEntry(entry, {
+    now: WINTER_NOW,
+    timeFormat: '24h',
+    timeZone: 'America/Los_Angeles',
+    locale: 'en-US',
+  });
+  assert.equal(laFmt.formattedTime, '11:00');
+
+  // Invalid or 'auto' targetTimezone falls back safely without throwing
+  assert.doesNotThrow(() => {
+    Parser.formatEntry(entry, { now: WINTER_NOW, timeZone: 'auto' });
+    Parser.formatEntry(entry, { now: WINTER_NOW, timeZone: 'Not/A_Zone' });
+  });
+});

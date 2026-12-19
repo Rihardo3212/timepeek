@@ -13,6 +13,7 @@
     autoDetect: false,
     timeFormat: 'auto', // 'auto' | '12h' | '24h'
     showCountdown: true,
+    targetTimezone: 'auto', // 'auto' or valid IANA timezone (e.g. 'Europe/Riga')
   };
 
   let settings = { ...DEFAULT_SETTINGS };
@@ -328,6 +329,7 @@
       const formatted = Parser.formatEntry(entry, {
         now,
         timeFormat: settings.timeFormat,
+        timeZone: settings.targetTimezone,
       });
 
       const entryDiv = document.createElement('div');

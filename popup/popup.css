@@ -234,6 +234,54 @@ body {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
+/* Target Timezone Select */
+.row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.reset-btn:hover {
+  background: var(--accent-soft);
+}
+
+.tz-select {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.tz-select:focus {
+  border-color: var(--accent);
+}
+
+.tz-select option,
+.tz-select optgroup {
+  background: var(--surface);
+  color: var(--text);
+}
+
 /* Quick Converter */
 .converter-card {
   display: flex;

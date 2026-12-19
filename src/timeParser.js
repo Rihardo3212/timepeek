@@ -733,12 +733,44 @@
   }
 
   /**
-   * Format a converted entry into ready-to-render strings for the user's local timezone.
+   * Check whether a string is a valid IANA timezone identifier (excluding 'auto').
+   */
+  function isValidTimeZone(tz) {
+    if (!tz || typeof tz !== 'string' || tz === 'auto') return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Resolve a targetTimezone setting ('auto' or IANA zone) into a safe timeZone option
+   * for Intl.DateTimeFormat (undefined means browser auto-detected local timezone).
+   */
+  function resolveTargetTimeZone(targetTimezone) {
+    return isValidTimeZone(targetTimezone) ? targetTimezone : undefined;
+  }
+
+  /**
+   * Format an offset in minutes as "UTC+2", "UTC-5", "UTC+5:30", "UTC+0".
+   */
+  function formatUtcOffsetMinutes(offsetMins) {
+    const sign = offsetMins >= 0 ? '+' : '-';
+    const absMins = Math.abs(offsetMins);
+    const h = Math.floor(absMins / 60);
+    const m = absMins % 60;
+    return m ? `UTC${sign}${h}:${String(m).padStart(2, '0')}` : `UTC${sign}${h}`;
+  }
+
+  /**
+   * Format a converted entry into ready-to-render strings for the target (or local) timezone.
    */
   function formatEntry(entry, options = {}) {
     const now = options.now || new Date();
     const formatMode = options.timeFormat || 'auto'; // 'auto' | '12h' | '24h'
-    const timeZone = options.timeZone; // undefined = browser local timezone
+    const timeZone = resolveTargetTimeZone(options.timeZone); // undefined = browser local timezone
     const locale = options.locale; // undefined = browser locale
 
     const timeOpts = {
@@ -779,7 +811,7 @@
       }
     }
 
-    // Local timezone short name (e.g. EET, GMT+2, PST)
+    // Target timezone short name (e.g. EET, GMT+2, PST)
     const tzNamePart = new Intl.DateTimeFormat(locale, {
       timeZoneName: 'short',
       ...(timeZone ? { timeZone } : {}),
@@ -802,17 +834,35 @@
   }
 
   /**
-   * Return human-readable summary of the user's current local timezone (for popup header).
+   * Return human-readable summary of either the auto-detected local timezone
+   * or a manually chosen IANA timezone.
+   */
+  function getTimezoneInfo(targetTimezone = 'auto', now = new Date()) {
+    const resolved = resolveTargetTimeZone(targetTimezone);
+    if (resolved) {
+      const offsetMinutes = getIanaOffsetMinutes(resolved, now);
+      return {
+        iana: resolved,
+        offsetMinutes,
+        utcOffset: formatUtcOffsetMinutes(offsetMinutes),
+        isAuto: false,
+      };
+    }
+    const iana = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
+    const offsetMinutes = -now.getTimezoneOffset();
+    return {
+      iana,
+      offsetMinutes,
+      utcOffset: formatUtcOffsetMinutes(offsetMinutes),
+      isAuto: true,
+    };
+  }
+
+  /**
+   * Return human-readable summary of the browser's auto-detected local timezone.
    */
   function getLocalTimezoneInfo(now = new Date()) {
-    const iana = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local';
-    const offsetMins = -now.getTimezoneOffset();
-    const sign = offsetMins >= 0 ? '+' : '-';
-    const absMins = Math.abs(offsetMins);
-    const h = Math.floor(absMins / 60);
-    const m = absMins % 60;
-    const utcOffset = m ? `UTC${sign}${h}:${String(m).padStart(2, '0')}` : `UTC${sign}${h}`;
-    return { iana, utcOffset };
+    return getTimezoneInfo('auto', now);
   }
 
   return {
@@ -823,6 +873,10 @@
     parseSelection,
     formatCountdown,
     formatEntry,
+    isValidTimeZone,
+    resolveTargetTimeZone,
+    formatUtcOffsetMinutes,
+    getTimezoneInfo,
     getLocalTimezoneInfo,
   };
 });
